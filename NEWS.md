@@ -1,3 +1,6 @@
+# myClim 1.6.2
+* The function `mc_load` now skips non-existing files with a warning. If none of the input files exists, it stops with an informative error.
+
 # myClim 1.6.1
 * Fixed a bug in `mc_states_from_sensor`: sensors listed in `to_sensor` that are not present in a logger no longer corrupt the data object; they are now ignored.
 * The parameter `to_sensor` of `mc_states_from_sensor` now defaults to `NULL`, which attributes the new states to all sensors of the logger.

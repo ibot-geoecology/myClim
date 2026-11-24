@@ -80,3 +80,19 @@ test_that("save and load separated localities", {
     unlink(data_dir, recursive = TRUE)
 })
 
+
+test_that("mc_load skips non-existing files with warning", {
+    data <- mc_read_data("../data/TOMST/files_table.csv", silent = T)
+    data_file <- file.path(tempdir(), "data_exists.rds")
+    missing_file <- file.path(tempdir(), "data_missing.rds")
+    mc_save(data, data_file)
+    expect_warning(loaded_data <- mc_load(c(data_file, missing_file)), "does not exist")
+    test_raw_data_format(loaded_data)
+    expect_equal(data, loaded_data)
+    file.remove(data_file)
+})
+
+test_that("mc_load fails if no file exists", {
+    missing_files <- file.path(tempdir(), c("missing1.rds", "missing2.rds"))
+    expect_error(suppressWarnings(mc_load(missing_files)), "None of the input files exists")
+})

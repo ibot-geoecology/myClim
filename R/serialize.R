@@ -1,4 +1,6 @@
 .serialize_const_SKIP_MESSAGE <- "Data in file {file_item} is not myClim object and will be skipped."
+.serialize_const_MESSAGE_FILE_SKIP <- "File {.x} does not exist - skipping."
+.serialize_const_MESSAGE_NO_FILE <- "None of the input files exists."
 
 .serialize_MAP_1_0_6 <- new.env()
 .serialize_MAP_1_0_6$loggers <- new.env()
@@ -57,6 +59,7 @@ mc_save <- function(data, file) {
 #'
 #' @param file path to input .rds file. If value is vector of files, myClim objects
 #' are merged with function [mc_prep_merge]. If path is directory, then all .rds files are used.
+#' Non-existing files are skipped with a warning; if none of the files exists, the function stops with an error.
 #' @return loaded myClim object
 #' @examples
 #' tmp_dir <- tempdir()
@@ -74,7 +77,17 @@ mc_load <- function(file) {
         return(rds_files)
     }
 
+    file_exists <- file.exists(file)
+    purrr::walk(file[!file_exists], ~ warning(stringr::str_glue(.serialize_const_MESSAGE_FILE_SKIP)))
+    file <- file[file_exists]
+    if(length(file) == 0) {
+        stop(.serialize_const_MESSAGE_NO_FILE)
+    }
+
     file_items <- purrr::flatten(purrr::map(file, expand_directory_function))
+    if(length(file_items) == 0) {
+        stop(.serialize_const_MESSAGE_NO_FILE)
+    }
 
     load_bar <- progress::progress_bar$new(format = "load [:bar] :current/:total files",
                                            total=length(file_items))
