@@ -142,7 +142,14 @@ test_states <- function (sensor) {
 
 get_empty_raw_data <- function() {
     data <- mc_read_files("../data/TOMST/data_94184102_0.csv", "TOMST", silent=T)
-    data <- mc_prep_crop(data, end=as.POSIXct("2020-01-01", tz="UTC"))
+    # mc_prep_crop removes empty loggers, so the empty logger is created by internal cropping
+    end <- as.POSIXct("2020-01-01", tz="UTC")
+    data$localities <- purrr::map(data$localities, function(locality) {
+        locality$loggers <- purrr::map(locality$loggers, function(logger) {
+            myClim:::.prep_crop_data(logger, lubridate::NA_POSIXct_, end, TRUE)
+        })
+        locality
+    })
     data
 }
 

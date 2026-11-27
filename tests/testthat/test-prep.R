@@ -163,7 +163,7 @@ test_that("mc_prep_crop", {
     expect_equal(length(cropped_data$localities$A2E32$loggers[[1]]$datetime), 8)
     expect_equal(length(cropped_data$localities$A2E32$loggers[[1]]$sensors$TMS_T1$values), 8)
     expect_equal(cropped_data$localities$A2E32$loggers[[1]]$sensors$TMS_T1$states$end, lubridate::ymd_h("2020-10-16 08"))
-    expect_equal(length(cropped_data$localities$A1E05$loggers$Thermo_1$datetime), 0)
+    expect_false("Thermo_1" %in% names(cropped_data$localities$A1E05$loggers))
     cropped_data <- mc_prep_crop(data, end=as.POSIXct("2020-10-16 08:00", tz="UTC"), end_included=FALSE)
     test_raw_data_format(cropped_data)
     expect_equal(length(cropped_data$localities$A2E32$loggers[[1]]$datetime), 7)
@@ -174,7 +174,7 @@ test_that("mc_prep_crop", {
     cropped_agg_data <- mc_prep_crop(data_calc, start=as.POSIXct("2020-10-16 06:00", tz="UTC"), end=as.POSIXct("2020-10-16 08:00", tz="UTC"))
     expect_equal(cropped_agg_data$localities$A6W79$sensors$TMS_T1$states$start, lubridate::ymd_h("2020-10-16 06"))
     expect_equal(cropped_agg_data$localities$A6W79$sensors$TMS_T1$states$end, lubridate::ymd_h("2020-10-16 08"))
-    expect_equal(nrow(cropped_agg_data$localities$A1E05$sensors$Thermo_T$states), 0)
+    expect_false("A1E05" %in% names(cropped_agg_data$localities))
     test_agg_data_format(cropped_agg_data)
 })
 
@@ -206,6 +206,19 @@ test_that("mc_prep_crop by localities", {
                                               start=as.POSIXct(c("2020-10-28 09:00", "2020-10-16 07:00"), tz="UTC"),
                                               end=as.POSIXct(c("2020-10-28 10:00", "2020-10-16 08:00"), tz="UTC"),
                                               localities=c("A1E05", "A2E32")))
+})
+
+test_that("mc_prep_crop removes out of range loggers and localities", {
+    data <- mc_read_data("../data/TOMST/files_table.csv", "../data/TOMST/localities_table.csv", clean=TRUE, silent=TRUE)
+    cropped <- mc_prep_crop(data, end=as.POSIXct("2020-10-16 08:00", tz="UTC"))
+    test_raw_data_format(cropped)
+    expect_false("A1E05" %in% names(cropped$localities))
+    expect_true("A2E32" %in% names(cropped$localities))
+    cropped_agg <- mc_prep_crop(mc_agg(data), end=as.POSIXct("2020-10-16 08:00", tz="UTC"))
+    test_agg_data_format(cropped_agg)
+    expect_false("A1E05" %in% names(cropped_agg$localities))
+    expect_error(mc_prep_crop(data, end=as.POSIXct("1990-01-01", tz="UTC")), "No data left")
+    expect_error(mc_prep_crop(mc_agg(data), start=as.POSIXct("2100-01-01", tz="UTC")), "No data left")
 })
 
 test_that("mc_prep_crop errors", {

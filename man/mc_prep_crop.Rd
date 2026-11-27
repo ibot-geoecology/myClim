@@ -50,6 +50,11 @@ If \code{logger_name} is NA, then all loggers at certain locality are cropped. T
 is ignored in agg-format. The \code{start} or \code{end} can be NA, then the data are not cropped.
 If the \code{crop_table} is provided, then \code{start}, \code{end} and \code{localities} parameters must be NULL.
 
+Loggers (raw-format) or localities (agg-format) that have no data left after cropping
+(i.e. they are completely out of the requested time range) are removed from the object.
+A locality without any logger is removed as well. If no locality remains, the function stops with an error.
+Loggers and localities that are not affected by cropping are kept unchanged.
+
 The \code{end_included} parameter is used for specification, whether to return data which contains \code{end}
 time or not. For example when cropping the data to rounded days, typically users use midnight.
 2023-06-15 00:00:00 UTC. But midnight is the last date of ending day and the same
@@ -58,5 +63,5 @@ This can be confusing when user performs aggregation with such data (e.g. daily 
 sometimes it is better to use \code{end_included =  FALSE} excluding end record and crop at 2023-06-14 23:45:00 UTC (15 minutes records).
 }
 \examples{
-cropped_data <- mc_prep_crop(mc_data_example_clean, end=as.POSIXct("2020-02-01", tz="UTC"))
+cropped_data <- mc_prep_crop(mc_data_example_clean, end=as.POSIXct("2020-10-20", tz="UTC"))
 }

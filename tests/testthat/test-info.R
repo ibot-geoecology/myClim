@@ -31,13 +31,13 @@ test_that("mc_info", {
 
 test_that("mc_info mc_info_logger empty", {
     data <- mc_read_files("../data/clean-datetime_step", "TOMST", clean=FALSE)
-    crop_data <- mc_prep_crop(data, end=lubridate::ymd_hm("2018-09-15 00:00"))
+    crop_data <- get_empty_raw_data()
     info <- mc_info(crop_data)
-    expect_equal(sum(is.na(info$start_date)), 16)
-    expect_equal(sum(is.na(info$end_date)), 16)
+    expect_true(all(is.na(info$start_date)))
+    expect_true(all(is.na(info$end_date)))
     info_logger <- mc_info_logger(crop_data)
-    expect_equal(sum(is.na(info_logger$start_date)), 4)
-    expect_equal(sum(is.na(info_logger$end_date)), 4)
+    expect_true(all(is.na(info_logger$start_date)))
+    expect_true(all(is.na(info_logger$end_date)))
 })
 
 test_that("mc_info no data FIX", {

@@ -1,4 +1,5 @@
 # myClim 1.6.2
+* The function `mc_prep_crop` now removes loggers (raw-format) and localities (agg-format) that are completely out of the cropping range instead of keeping them without data. Localities left without loggers are removed too. If no locality remains, the function stops with an error.
 * The function `mc_load` now skips non-existing files with a warning. If none of the input files exists, it stops with an informative error.
 
 # myClim 1.6.1

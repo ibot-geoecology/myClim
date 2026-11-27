@@ -18,6 +18,7 @@
 .prep_const_MESSAGE_CROP_DATETIME_LENGTH <- "Start or end can be either NULL or single value. Multiple values are not allowed. For advance cropping use crop_table parameter."
 .prep_const_MESSAGE_CROP_TABLE_PARAMS <- "Cropping must be defined either as a parameter or as a table."
 .prep_const_MESSAGE_CROP_TABLE_DUPLICATES <- "Crop table contains duplicated items."
+.prep_const_MESSAGE_CROP_NO_LOCALITIES <- "No data left after cropping. All loggers/localities are out of the requested range."
 .prep_const_MESSAGE_TRIM_N <- "n must be a single positive integer."
 .prep_const_MESSAGE_TRIM_START_END <- "At least one of start or end must be TRUE."
 .prep_const_MESSAGE_TRIM_LOGGER_TYPE_IGNORED <- "logger_type parameter is ignored for myClim objects in Agg-format."
@@ -672,6 +673,11 @@ mc_prep_solar_tz <- function(data) {
 #' is ignored in agg-format. The `start` or `end` can be NA, then the data are not cropped.
 #' If the `crop_table` is provided, then `start`, `end` and `localities` parameters must be NULL.
 #'
+#' Loggers (raw-format) or localities (agg-format) that have no data left after cropping
+#' (i.e. they are completely out of the requested time range) are removed from the object.
+#' A locality without any logger is removed as well. If no locality remains, the function stops with an error.
+#' Loggers and localities that are not affected by cropping are kept unchanged.
+#'
 #' The `end_included` parameter is used for specification, whether to return data which contains `end`
 #' time or not. For example when cropping the data to rounded days, typically users use midnight.
 #' 2023-06-15 00:00:00 UTC. But midnight is the last date of ending day and the same
@@ -688,7 +694,7 @@ mc_prep_solar_tz <- function(data) {
 #' @return cropped data in the same myClim format as input.
 #' @export
 #' @examples
-#' cropped_data <- mc_prep_crop(mc_data_example_clean, end=as.POSIXct("2020-02-01", tz="UTC"))
+#' cropped_data <- mc_prep_crop(mc_data_example_clean, end=as.POSIXct("2020-10-20", tz="UTC"))
 mc_prep_crop <- function(data, start=NULL, end=NULL, localities=NULL, end_included=TRUE, crop_table=NULL) {
     if(!is.null(start) && any(format(start, format="%Z") != "UTC")) {
         warning(stringr::str_glue("start datetime is not in UTC"))
@@ -747,10 +753,16 @@ mc_prep_crop <- function(data, start=NULL, end=NULL, localities=NULL, end_includ
             logger_table <- dplyr::left_join(logger_table, locality_table, by="logger_name")
         }
         
+        cropped <- !is.na(logger_table$start) | !is.na(logger_table$end)
         locality$loggers <- purrr::pmap(list(item=locality$loggers,
                                              start=logger_table$start,
                                              end=logger_table$end), sensors_item_function)
+        is_empty <- purrr::map_lgl(locality$loggers, function(x) length(x$datetime) == 0)
+        locality$loggers <- locality$loggers[!(cropped & is_empty)]
         crop_bar$tick()
+        if(length(locality$loggers) == 0) {
+            return(NULL)
+        }
         return(locality)
     }
 
@@ -764,6 +776,9 @@ mc_prep_crop <- function(data, start=NULL, end=NULL, localities=NULL, end_includ
         end <- locality_table$end[[1]]
         locality <- sensors_item_function(locality, start, end)
         crop_bar$tick()
+        if((!is.na(start) || !is.na(end)) && length(locality$datetime) == 0) {
+            return(NULL)
+        }
         return(locality)
     }
 
@@ -771,6 +786,10 @@ mc_prep_crop <- function(data, start=NULL, end=NULL, localities=NULL, end_includ
         data$localities <- dplyr::group_map(all_table, agg_locality_function)
     } else {
         data$localities <- dplyr::group_map(all_table, raw_locality_function)
+    }
+    data$localities <- purrr::compact(data$localities)
+    if(length(data$localities) == 0) {
+        stop(.prep_const_MESSAGE_CROP_NO_LOCALITIES)
     }
     names(data$localities) <- purrr::map_chr(data$localities, ~ .x$metadata@locality_id)
     return(data)

@@ -8,7 +8,8 @@ mc_load(file)
 }
 \arguments{
 \item{file}{path to input .rds file. If value is vector of files, myClim objects
-are merged with function \link{mc_prep_merge}. If path is directory, then all .rds files are used.}
+are merged with function \link{mc_prep_merge}. If path is directory, then all .rds files are used.
+Non-existing files are skipped with a warning; if none of the files exists, the function stops with an error.}
 }
 \value{
 loaded myClim object
