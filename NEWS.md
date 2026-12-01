@@ -1,5 +1,6 @@
 # myClim 1.6.3
 * The output of `mc_info` has a new column `logger_name` after `locality_id` (`NA` in agg-format, the same as `serial_number`).
+* Added the new function `mc_filter_bytable` for filtering myClim object by rows of a table (e.g. modified output of `mc_info`).
 
 # myClim 1.6.2
 * The function `mc_prep_crop` now removes loggers (raw-format) and localities (agg-format) that are completely out of the cropping range instead of keeping them without data. Localities left without loggers are removed too. If no locality remains, the function stops with an error.

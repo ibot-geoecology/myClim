@@ -2,6 +2,10 @@
 .filter_const_MESSAGE_LOGGER_TYPE_AGG <- "Logger types can be used only for raw format."
 .filter_const_MESSAGE_LOGGERS_AGG <- "Loggers can be used only for raw format."
 .filter_const_MESSAGE_LOGGERS_BOTH <- "It is not allowed to combine loggers and logger_types parameter."
+.filter_const_MESSAGE_TABLE_NOT_DF <- "Parameter table must be a data.frame."
+.filter_const_MESSAGE_TABLE_LOCALITY_ID <- "Parameter table must contain column locality_id without NA values."
+.filter_const_MESSAGE_TABLE_SENSOR_WITHOUT_LOGGER <- "In raw format, logger_name must be filled in rows where sensor_name is filled."
+.filter_const_MESSAGE_TABLE_UNMATCHED <- "{count} row(s) of table do not match any sensor."
 
 #' Filter data from myClim object
 #' @description
@@ -92,6 +96,11 @@ mc_filter <- function(data, localities=NULL, logger_types=NULL, loggers=NULL,
         selected <- !selected
     }
     sensors_table <- dplyr::filter(sensors_table, selected)
+    return(.filter_by_sensors_table(data, sensors_table))
+}
+
+.filter_by_sensors_table <- function(data, sensors_table) {
+    is_agg_format <- .common_is_agg_format(data)
     if(nrow(sensors_table) == 0) {
         stop(.filter_const_MESSAGE_FILTERED_ALL)
     }
@@ -160,4 +169,86 @@ mc_filter <- function(data, localities=NULL, logger_types=NULL, loggers=NULL,
         result <- purrr::pmap_dfr(params, sensors_item_function)
     }
     return(result)
+}
+
+#' Filter data from myClim object by table
+#' @description
+#' This function filters data by rows of a table, typically the output of [myClim::mc_info()]
+#' modified e.g. with `dplyr::filter()`.
+#'
+#' @details
+#' Rows of the table are matched to sensors by key columns:
+#'
+#' * `locality_id` - required column, NA values are not allowed.
+#' * `logger_name` - optional column; NA value or missing column means all loggers of the locality.
+#' The column is ignored for agg format.
+#' * `sensor_name` - optional column; NA value or missing column means all sensors
+#' of the logger (raw format) or of the locality (agg format).
+#'
+#' In raw format, `logger_name` must be filled in rows where `sensor_name` is filled,
+#' because sensor names are unique only within a logger.
+#' All other columns of the table are ignored, so the table can be freely filtered and extended
+#' with custom columns.
+#'
+#' In default settings the function returns the object containing only sensors matching
+#' at least one row of the table. Parameter `reverse = TRUE` removes the matching sensors
+#' and keeps all others (the same logic as in [myClim::mc_filter()]).
+#' Loggers and localities left without sensors are removed.
+#' Rows of the table which do not match any sensor produce a warning.
+#'
+#' @template param_myClim_object
+#' @param table data.frame with column `locality_id` and optional columns `logger_name` and `sensor_name`
+#' (e.g. output of [myClim::mc_info()])
+#' @param reverse if TRUE then matching sensors are excluded (default FALSE)
+#' @return filtered myClim object
+#' @seealso [myClim::mc_filter()], [myClim::mc_info()]
+#' @export
+#' @examples
+#' ## remove sensors with any NA value
+#' info <- mc_info(mc_data_example_raw)
+#' na_sensors <- info[info$count_na > 0, ]
+#' filtered_data <- mc_filter_bytable(mc_data_example_raw, na_sensors, reverse=TRUE)
+#'
+#' ## keep only locality "A6W79"
+#' filtered_data <- mc_filter_bytable(mc_data_example_raw, data.frame(locality_id="A6W79"))
+mc_filter_bytable <- function(data, table, reverse=FALSE) {
+    if(!is.data.frame(table)) {
+        stop(.filter_const_MESSAGE_TABLE_NOT_DF)
+    }
+    if(!("locality_id" %in% colnames(table)) || any(is.na(table$locality_id))) {
+        stop(.filter_const_MESSAGE_TABLE_LOCALITY_ID)
+    }
+    is_agg_format <- .common_is_agg_format(data)
+    count <- nrow(table)
+    table_locality_id <- as.character(table$locality_id)
+    table_logger_name <- if("logger_name" %in% colnames(table) && !is_agg_format) as.character(table$logger_name) else rep(NA_character_, count)
+    table_sensor_name <- if("sensor_name" %in% colnames(table)) as.character(table$sensor_name) else rep(NA_character_, count)
+    if(!is_agg_format && any(!is.na(table_sensor_name) & is.na(table_logger_name))) {
+        stop(.filter_const_MESSAGE_TABLE_SENSOR_WITHOUT_LOGGER)
+    }
+
+    sensors_table <- .filter_get_sensors_table(data)
+    selected <- rep(FALSE, nrow(sensors_table))
+    unmatched_count <- 0
+    for(i in seq_len(count)) {
+        matched <- sensors_table$locality_id == table_locality_id[[i]]
+        if(!is.na(table_logger_name[[i]])) {
+            matched <- matched & sensors_table$logger_name == table_logger_name[[i]]
+        }
+        if(!is.na(table_sensor_name[[i]])) {
+            matched <- matched & sensors_table$sensor_name == table_sensor_name[[i]]
+        }
+        if(!any(matched)) {
+            unmatched_count <- unmatched_count + 1
+        }
+        selected <- selected | matched
+    }
+    if(unmatched_count > 0) {
+        warning(stringr::str_glue(.filter_const_MESSAGE_TABLE_UNMATCHED, count=unmatched_count))
+    }
+    if(reverse) {
+        selected <- !selected
+    }
+    sensors_table <- dplyr::filter(sensors_table, selected)
+    return(.filter_by_sensors_table(data, sensors_table))
 }

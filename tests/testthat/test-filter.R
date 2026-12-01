@@ -122,3 +122,65 @@ test_that("mc_filter loggers", {
     expect_equal(names(filtered$localities$A2E32$loggers), "TMS_2")
 })
 
+
+test_that("mc_filter_bytable raw format", {
+    data <- mc_read_data("../data/TOMST/files_table2.csv", clean=FALSE)
+    info <- mc_info(data)
+    filtered <- mc_filter_bytable(data, info)
+    test_raw_data_format(filtered)
+    expect_equal(filtered, data)
+    filtered <- mc_filter_bytable(data, dplyr::filter(info, sensor_name == "TMS_T1"))
+    test_raw_data_format(filtered)
+    expect_equal(filtered, mc_filter(data, sensors="TMS_T1"))
+    filtered <- mc_filter_bytable(data, data.frame(locality_id="A2E32"))
+    expect_equal(filtered, mc_filter(data, localities="A2E32"))
+    filtered <- mc_filter_bytable(data, data.frame(locality_id="A1E05", logger_name="TMS_1"))
+    test_raw_data_format(filtered)
+    expect_equal(names(filtered$localities), "A1E05")
+    expect_equal(names(filtered$localities$A1E05$loggers), "TMS_1")
+    expect_equal(length(filtered$localities$A1E05$loggers$TMS_1$sensors), 4)
+    table <- data.frame(locality_id=c("A1E05", "A2E32"),
+                        logger_name=c(NA, "TMS_1"),
+                        sensor_name=c(NA, "TMS_T2"),
+                        my_column=c(1, 2))
+    filtered <- mc_filter_bytable(data, table)
+    test_raw_data_format(filtered)
+    expect_equal(length(filtered$localities$A1E05$loggers), 2)
+    expect_equal(names(filtered$localities$A2E32$loggers$TMS_1$sensors), "TMS_T2")
+})
+
+test_that("mc_filter_bytable reverse raw format", {
+    data <- mc_read_data("../data/TOMST/files_table2.csv", clean=FALSE)
+    info <- mc_info(data)
+    filtered <- mc_filter_bytable(data, dplyr::filter(info, sensor_name == "TMS_T1"), reverse=TRUE)
+    test_raw_data_format(filtered)
+    expect_equal(filtered, mc_filter(data, sensors="TMS_T1", reverse=TRUE))
+    filtered <- mc_filter_bytable(data, data.frame(locality_id="A1E05", logger_name="Thermo_1"), reverse=TRUE)
+    test_raw_data_format(filtered)
+    expect_equal(names(filtered$localities$A1E05$loggers), "TMS_1")
+    expect_error(mc_filter_bytable(data, info, reverse=TRUE))
+})
+
+test_that("mc_filter_bytable agg format", {
+    cleaned_data <- mc_read_data("../data/TOMST/files_table.csv", silent=TRUE)
+    agg_data <- mc_agg(cleaned_data)
+    info <- mc_info(agg_data)
+    filtered <- mc_filter_bytable(agg_data, dplyr::filter(info, sensor_name == "TMS_T2"))
+    test_agg_data_format(filtered)
+    expect_equal(filtered, mc_filter(agg_data, sensors="TMS_T2"))
+    filtered <- mc_filter_bytable(agg_data, data.frame(locality_id="A6W79", sensor_name="TMS_moist"), reverse=TRUE)
+    test_agg_data_format(filtered)
+    expect_equal(filtered, mc_filter(agg_data, localities="A6W79", sensors="TMS_moist", reverse=TRUE))
+})
+
+test_that("mc_filter_bytable errors and warnings", {
+    data <- mc_read_data("../data/TOMST/files_table2.csv", clean=FALSE)
+    expect_error(mc_filter_bytable(data, "A1E05"))
+    expect_error(mc_filter_bytable(data, data.frame(sensor_name="TMS_T1")))
+    expect_error(mc_filter_bytable(data, data.frame(locality_id=c("A1E05", NA))))
+    expect_error(mc_filter_bytable(data, data.frame(locality_id="A1E05", sensor_name="TMS_T1")))
+    expect_error(mc_filter_bytable(data, data.frame(locality_id="A1E05", logger_name=NA, sensor_name="TMS_T1")))
+    expect_warning(filtered <- mc_filter_bytable(data, data.frame(locality_id=c("A1E05", "XXX"))))
+    expect_equal(names(filtered$localities), "A1E05")
+    expect_warning(expect_error(mc_filter_bytable(data, data.frame(locality_id="XXX"))))
+})
