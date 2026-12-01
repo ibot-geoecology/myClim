@@ -71,7 +71,8 @@ mc_info_clean <- function(data) {
 #' @template param_myClim_object
 #' @return data.frame with columns:
 #' * locality_id - when provided by user then locality ID, when not provided identical with serial number
-#' * serial_number - serial number of logger when provided or automatically detected from file name or header
+#' * logger_name - logger name at the locality (NA in agg format)
+#' * serial_number - serial number of logger when provided or automatically detected from file name or header (NA in agg format)
 #' * sensor_id - original sensor id (e.g.,"GDD", "HOBO_T" ,"TMS_T1", "TMS_T2")
 #' * sensor_name - original sensor id if not modified, if renamed then new name (e.g.,"GDD5", "HOBO_T_mean" ,"TMS_T1_max", "my_sensor01")
 #' * start_date - the oldest record on the sensor
@@ -99,8 +100,10 @@ mc_info <- function(data) {
     }
 
     sensors_item_function <- function(locality_id, item, step, period) {
+        logger_name <- NA_character_
         serial_number <- NA_character_
         if(is_raw_format) {
+            logger_name <- item$metadata@name
             serial_number <- item$metadata@serial_number
             step <- as.integer(item$clean_info@step)
         }
@@ -111,6 +114,7 @@ mc_info <- function(data) {
         end_date <- if(length(item$datetime) == 0) NA else max(item$datetime)
 
         tibble::tibble(locality_id=rep(locality_id, count),
+                       logger_name=rep(logger_name, count),
                        serial_number=rep(serial_number, count),
                        sensor_id=purrr::map_chr(item$sensors, function(x) x$metadata@sensor_id),
                        sensor_name=names(item$sensors),
