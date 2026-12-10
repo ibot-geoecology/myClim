@@ -1,3 +1,7 @@
+# myClim 1.6.4
+* Fixed a bug in `mc_filter`: parameter `stop_if_empty=FALSE` was ignored and the function always stopped with an error when all data were removed.
+* Fixed `mc_calc_snow_agg`: for localities without the snow sensor it now correctly stops with "Sensor doesn't exist in any locality" (also for raw-format data).
+
 # myClim 1.6.3
 * The output of `mc_info` has a new column `logger_name` after `locality_id` (`NA` in agg-format, the same as `serial_number`).
 * Added the new function `mc_filter_bytable` for filtering myClim object by rows of a table (e.g. modified output of `mc_info`).

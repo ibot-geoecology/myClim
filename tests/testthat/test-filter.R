@@ -184,3 +184,14 @@ test_that("mc_filter_bytable errors and warnings", {
     expect_equal(names(filtered$localities), "A1E05")
     expect_warning(expect_error(mc_filter_bytable(data, data.frame(locality_id="XXX"))))
 })
+
+test_that("mc_filter stop_if_empty", {
+    raw_data <- mc_read_files("../data/eco-snow", "TOMST", silent=T)
+    agg_data <- mc_agg(raw_data)
+    for(data in list(raw_data, agg_data)) {
+        expect_error(mc_filter(data, sensors="nonexistent_sensor"), "All data are removed by filter.")
+        expect_error(mc_filter(data, sensors="nonexistent_sensor", stop_if_empty=TRUE), "All data are removed by filter.")
+        expect_no_error(filtered <- mc_filter(data, sensors="nonexistent_sensor", stop_if_empty=FALSE))
+        expect_equal(length(filtered$localities), 0)
+    }
+})

@@ -218,7 +218,22 @@ test_that("mc_calc_snow_agg", {
 test_that("mc_calc_snow_agg no sensor", {
     cleaned_data <- mc_read_files("../data/eco-snow", "TOMST", silent = T)
     agg_data <- mc_agg(cleaned_data)
-    expect_error(snow_agg <- mc_calc_snow_agg(agg_data, "snow"))
+    expect_error(snow_agg <- mc_calc_snow_agg(agg_data, "snow"), "Sensor doesn't exist in any locality")
+    expect_error(snow_agg <- mc_calc_snow_agg(cleaned_data, "snow"), "Sensor doesn't exist in any locality")
+})
+
+test_that("mc_calc_snow_agg snow sensor only in one locality", {
+    cleaned_data <- mc_read_files("../data/eco-snow", "TOMST", silent = T)
+    cleaned_data <- mc_prep_meta_locality(cleaned_data, list(`94184102`=60, `94184103`=60), "tz_offset")
+    raw_data <- mc_calc_snow(cleaned_data, "TMS_T3", localities="94184102", range=1.5, tmax=0.5)
+    agg_data <- mc_agg(cleaned_data)
+    agg_data <- mc_calc_snow(agg_data, "TMS_T3", localities="94184102", range=1.5, tmax=0.5)
+    for(data in list(raw_data, agg_data)) {
+        snow_agg <- mc_calc_snow_agg(data, "snow", localities="94184102")
+        expect_equal(nrow(snow_agg), 1)
+        expect_equal(snow_agg[1, 1], "94184102")
+        expect_error(mc_calc_snow_agg(data, "snow", localities="94184103"), "Sensor doesn't exist in any locality")
+    }
 })
 
 test_that("mc_calc_vwc", {

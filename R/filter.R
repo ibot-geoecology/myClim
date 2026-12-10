@@ -96,12 +96,12 @@ mc_filter <- function(data, localities=NULL, logger_types=NULL, loggers=NULL,
         selected <- !selected
     }
     sensors_table <- dplyr::filter(sensors_table, selected)
-    return(.filter_by_sensors_table(data, sensors_table))
+    return(.filter_by_sensors_table(data, sensors_table, stop_if_empty))
 }
 
-.filter_by_sensors_table <- function(data, sensors_table) {
+.filter_by_sensors_table <- function(data, sensors_table, stop_if_empty=TRUE) {
     is_agg_format <- .common_is_agg_format(data)
-    if(nrow(sensors_table) == 0) {
+    if(nrow(sensors_table) == 0 && stop_if_empty) {
         stop(.filter_const_MESSAGE_FILTERED_ALL)
     }
 
