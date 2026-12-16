@@ -1,3 +1,6 @@
+# myClim 1.6.5
+* `mc_prep_merge` now compares metadata of localities with the same `locality_id`. If they differ, a warning is issued and the metadata from the locality with the newer data (maximal datetime) are used.
+
 # myClim 1.6.4
 * Fixed a bug in `mc_filter`: parameter `stop_if_empty=FALSE` was ignored and the function always stopped with an error when all data were removed.
 * Fixed `mc_calc_snow_agg`: for localities without the snow sensor it now correctly stops with "Sensor doesn't exist in any locality" (also for raw-format data).

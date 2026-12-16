@@ -381,6 +381,22 @@ test_that("mc_prep_merge raw-format same name", {
     expect_equal(length(merged_data$localities$A1E05$loggers), 2)
 })
 
+test_that("mc_prep_merge different locality metadata", {
+    data1 <- mc_read_data("../data/TOMST/files_table.csv", clean=FALSE)
+    data2 <- data1
+    data2$localities$A1E05$metadata@elevation <- 123
+    expect_warning(merged <- mc_prep_merge(list(data1, data2)), "different metadata")
+    expect_equal(merged$localities$A1E05$metadata@elevation, data1$localities$A1E05$metadata@elevation)
+    for(l in seq_along(data2$localities$A1E05$loggers)) {
+        data2$localities$A1E05$loggers[[l]]$datetime <- data2$localities$A1E05$loggers[[l]]$datetime + 86400
+    }
+    expect_warning(merged <- mc_prep_merge(list(data1, data2)), "A1E05")
+    expect_equal(merged$localities$A1E05$metadata@elevation, 123)
+    expect_warning(merged <- mc_prep_merge(list(data2, data1)), "A1E05")
+    expect_equal(merged$localities$A1E05$metadata@elevation, 123)
+    expect_no_warning(mc_prep_merge(list(data1, data1)))
+})
+
 test_that("mc_prep_merge agg-format same name", {
     data <- mc_read_data("../data/TOMST/files_table.csv", silent=T)
     day_data_1 <- mc_agg(data, "mean", "hour")

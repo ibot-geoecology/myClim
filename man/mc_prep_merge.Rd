@@ -26,6 +26,13 @@ Loggers with the same name within the locality are allowed in the Raw-format.
 
 When the merged myClim objects in Agg-format contains locality with same names (locality_id).
 than the sensors are merged on the locality. Sensors with same names are renamed.
+
+When the metadata of the localities with the same name (locality_id) differ
+(e.g. elevation, coordinates, tz_offset, join_serial, user_data;
+see \link{mc_LocalityMetadata}), the metadata of the locality with the newer data are used
+and a warning is issued. The newer data are determined by the maximal datetime
+of loggers (Raw-format) or of the locality (Agg-format). If both localities
+have the same maximal datetime, the metadata of the first locality are used.
 }
 \examples{
 merged_data <- mc_prep_merge(list(mc_data_example_raw, mc_data_example_raw))

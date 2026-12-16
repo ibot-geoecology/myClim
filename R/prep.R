@@ -878,6 +878,13 @@ mc_prep_crop <- function(data, start=NULL, end=NULL, localities=NULL, end_includ
 #' When the merged myClim objects in Agg-format contains locality with same names (locality_id).
 #' than the sensors are merged on the locality. Sensors with same names are renamed.
 #'
+#' When the metadata of the localities with the same name (locality_id) differ
+#' (e.g. elevation, coordinates, tz_offset, join_serial, user_data;
+#' see [mc_LocalityMetadata]), the metadata of the locality with the newer data are used
+#' and a warning is issued. The newer data are determined by the maximal datetime
+#' of loggers (Raw-format) or of the locality (Agg-format). If both localities
+#' have the same maximal datetime, the metadata of the first locality are used.
+#'
 #' @param data_items list of myClim objects see [myClim-package]; Format (Raw/Agg) of merged objects must be same.
 #' @return merged myClim object in the same format as input objects
 #' @examples
@@ -896,10 +903,14 @@ mc_prep_merge <- function(data_items) {
     merge_localities_function <- function (locality_id) {
         locality1 <- data1$localities[[locality_id]]
         locality2 <- data2$localities[[locality_id]]
+        metadata <- .prep_merge_select_metadata(locality1, locality2, is_raw_format)
         if(is_raw_format) {
-            return(.prep_merge_raw_localities(locality1, locality2))
+            locality <- .prep_merge_raw_localities(locality1, locality2)
+        } else {
+            locality <- .prep_merge_agg_localities(locality1, locality2, data1$metadata@period)
         }
-        .prep_merge_agg_localities(locality1, locality2, data1$metadata@period)
+        locality$metadata <- metadata
+        locality
     }
 
     common_localities <- purrr::map(common_locality_ids, merge_localities_function)
@@ -923,6 +934,38 @@ mc_prep_merge <- function(data_items) {
         (lubridate::as.period(data1$metadata@period) != lubridate::as.period(data2$metadata@period))) {
         stop("There is different step in data1 and data2.")
     }
+}
+
+.prep_merge_max_datetime <- function(locality, is_raw_format) {
+    if(is_raw_format) {
+        datetimes <- purrr::map(locality$loggers, ~ .x$datetime)
+    } else {
+        datetimes <- list(locality$datetime)
+    }
+    datetimes <- datetimes[purrr::map_lgl(datetimes, ~ length(.x) > 0 && !all(is.na(.x)))]
+    if(length(datetimes) == 0) {
+        return(NA_real_)
+    }
+    max(purrr::map_dbl(datetimes, ~ as.numeric(max(.x, na.rm=TRUE))))
+}
+
+.prep_merge_select_metadata <- function(locality1, locality2, is_raw_format) {
+    metadata1 <- locality1$metadata
+    metadata2 <- locality2$metadata
+    slots <- setdiff(methods::slotNames(metadata1), "locality_id")
+    different_slots <- slots[!purrr::map_lgl(slots, ~ identical(methods::slot(metadata1, .x),
+                                                                methods::slot(metadata2, .x)))]
+    if(length(different_slots) == 0) {
+        return(metadata1)
+    }
+    max1 <- .prep_merge_max_datetime(locality1, is_raw_format)
+    max2 <- .prep_merge_max_datetime(locality2, is_raw_format)
+    use_second <- !is.na(max2) && (is.na(max1) || max2 > max1)
+    warning(stringr::str_glue("Locality {metadata1@locality_id} has different metadata ",
+                              "({paste(different_slots, collapse=', ')}) in merged objects. ",
+                              "Metadata from the locality with newer data are used."),
+            call.=FALSE)
+    if(use_second) metadata2 else metadata1
 }
 
 .prep_merge_raw_localities <- function(locality1, locality2){
