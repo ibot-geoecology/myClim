@@ -1,3 +1,7 @@
+# myClim 1.6.6
+* Fixed a bug in `mc_plot_line`: plotting states (parameter `tag`) failed with an error when all values in a state were `NA` and the plot had more panels (e.g. `facet="physical"`). `NA` values are now omitted from the states highlighting and states without any value are not drawn.
+* Fixed a bug in `mc_plot_line`: plotting states (parameter `tag`) failed with an error when none of the plotted sensors had any states (e.g. data cropped to a period without states).
+
 # myClim 1.6.5
 * `mc_prep_merge` now compares metadata of localities with the same `locality_id`. If they differ, a warning is issued and the metadata from the locality with the newer data (maximal datetime) are used.
 

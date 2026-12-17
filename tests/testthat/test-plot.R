@@ -106,3 +106,36 @@ test_that("mc_plot_line tags", {
     p <- mc_plot_line(agg_data, localities="A2E32", tag="error")
     expect_true(TRUE)
 })
+
+test_that("mc_plot_line tags with NA values", {
+    data <- mc_read_data("../data/TOMST/files_table2.csv", silent=T)
+    data <- mc_filter(data, localities="A2E32")
+    states <- as.data.frame(tibble::tribble(
+        ~locality_id, ~logger_name, ~sensor_name,    ~tag,
+        ~start,                                 ~end,        ~value,
+        "A2E32"     ,      "TMS_1",     "TMS_T1", "error",
+        lubridate::ymd_hm("2020-10-16 8:00"), lubridate::ymd_hm("2020-10-16 10:00"), NA_character_,
+        "A2E32"     ,      "TMS_1",  "TMS_moist", "error",
+        lubridate::ymd_hm("2020-10-16 8:00"), lubridate::ymd_hm("2020-10-16 10:00"), NA_character_,
+    ))
+    states_data <- mc_states_insert(data, states)
+    na_data <- mc_states_replace(states_data, tags="error")
+    p <- mc_plot_line(na_data, tag="error", facet="physical")
+    expect_equal(length(p$layers), 1)
+    expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
+    p <- mc_plot_line(na_data, tag="error", facet=NULL)
+    expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
+})
+
+test_that("mc_plot_line tag without any states", {
+    data <- mc_read_data("../data/TOMST/files_table2.csv", silent=T)
+    data <- mc_filter(data, localities="A2E32")
+    data <- mc_states_delete(data)
+    expect_equal(nrow(mc_info_states(data)), 0)
+    p <- mc_plot_line(data, tag="error", facet="physical")
+    expect_equal(length(p$layers), 1)
+    expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
+    agg_data <- mc_agg(data, fun="mean", period="1 hour")
+    p <- mc_plot_line(agg_data, tag="error")
+    expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
+})

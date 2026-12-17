@@ -675,7 +675,10 @@ mc_plot_line <- function(data, filename=NULL, sensors=NULL,
     conditions <- purrr::pmap(states_table, filter_function)
 
     table_function <- function(condition, i) {
-        result <- dplyr::filter(data_long, condition)
+        result <- dplyr::filter(data_long, condition & !is.na(.data$value))
+        if(nrow(result) == 0) {
+            return(NULL)
+        }
         if(nrow(result) == 1) {
             result$group <- "point"
         } else {
@@ -694,7 +697,13 @@ mc_plot_line <- function(data, filename=NULL, sensors=NULL,
     
     sensor_function <- function(locality_id, logger_name, sensor) {
         if(nrow(sensor$states) == 0) {
-            return(tibble::tibble())
+            return(tibble::tibble(tag=character(),
+                                  start=as.POSIXct(character(), tz="UTC"),
+                                  end=as.POSIXct(character(), tz="UTC"),
+                                  value=character(),
+                                  locality_id=character(),
+                                  logger_name=character(),
+                                  sensor_name=character()))
         }
         result <- dplyr::filter(sensor$states, .data$tag == state_tag)
         result <- dplyr::mutate(result, locality_id=locality_id, logger_name=logger_name, sensor_name=sensor$metadata@name)

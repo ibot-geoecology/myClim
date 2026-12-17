@@ -21,6 +21,29 @@ mc_data_example_clean <- mc_prep_clean(mc_data_example_raw, silent = TRUE)
 
 mc_data_example_agg <- mc_agg(mc_data_example_clean)
 
-usethis::use_data(mc_data_example_raw, overwrite = TRUE)
-usethis::use_data(mc_data_example_clean, overwrite = TRUE)
-usethis::use_data(mc_data_example_agg, overwrite = TRUE)
+# Save the dataset only if its content differs from the saved one. The difference
+# in metadata@version (myClim version) is ignored, so the files aren't changed
+# by each version bump.
+.save_if_changed <- function(name) {
+    new_data <- get(name, envir = globalenv())
+    path <- file.path("data", paste0(name, ".rda"))
+    if (file.exists(path)) {
+        old_env <- new.env()
+        load(path, envir = old_env)
+        old_data <- old_env[[name]]
+        compare_data <- new_data
+        compare_data$metadata@version <- old_data$metadata@version
+        if (isTRUE(all.equal(old_data, compare_data))) {
+            message(name, ": unchanged, not saved")
+            return(invisible(FALSE))
+        }
+    }
+    # the same settings as usethis::use_data
+    save(list = name, file = path, envir = globalenv(), compress = "bzip2", version = 2)
+    message(name, ": saved")
+    invisible(TRUE)
+}
+
+.save_if_changed("mc_data_example_raw")
+.save_if_changed("mc_data_example_clean")
+.save_if_changed("mc_data_example_agg")
